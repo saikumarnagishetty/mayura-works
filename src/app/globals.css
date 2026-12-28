@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #050706;
+  --color-deep: #020e13; /* shade over the hall */
+  --color-ink-2: #06191c; /* panels: midnight with peacock in it */
+  --color-ink-3: #0a2a2d; /* raised: menus, rows under the pointer */
+  --color-peacock: #005f73;
+  --color-emerald: #008f72;
+  --color-sapphire: #1649a5;
+  --color-gold: #d4af37;
+  --color-ivory: #f5f2ea;
+  /* the same feather colours, light enough to read as text on ink */
+  --color-teal: #58c7d2;
+  --color-plume: #46c9a5;
+  --color-azure: #8fb4ff;
+  --color-mute: #a7b8b4;
+  --color-line: #8fd0cf2e;
+  --color-alert: #ff9d8a;
+
+  --font-display: var(--font-marcellus), Optima, "Palatino Linotype", serif;
+  --font-sans: var(--font-jost), "Century Gothic", "Segoe UI", system-ui, sans-serif;
+
+  --ease-plume: cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-ink);
+    color: var(--color-ivory);
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-gold); color: var(--color-ink); }
+  :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 4px; border-radius: 2px; }
+  button, [role="button"], select, summary { cursor: pointer; }
+  html.lenis, html.lenis body { height: auto; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  .lenis.lenis-stopped { overflow: clip; }
+}
+
+@layer components {
+  /* Display type: Marcellus, drawn from letters cut in stone, so it belongs in the hall. One weight. */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.014em;
+  }
+  /* Gold leaf. Only the name of the studio and the founders' initials wear it. */
+  .foil { color: transparent; background: linear-gradient(174deg, #fff3c4 6%, #e9c767 26%, #b98722 47%, #f7e2a0 58%, #c8982f 78%, #8a6413 100%); background-clip: text; -webkit-background-clip: text; }
+  .display-xl { font-size: clamp(3.1rem, min(9.4vw, 17.5svh), 9.5rem); }
+  .display-lg { font-size: clamp(2.4rem, min(5.6vw, 11.5svh), 5.6rem); }
+  .display-md { font-size: clamp(1.9rem, min(3.3vw, 6.6svh), 3.3rem); line-height: 1.08; }
+  /* A long word in half a page: "Extraordinary." has to fit its column */
+  .display-col { font-size: clamp(2.3rem, min(8.6vw, 10svh), 5rem); }
+  @media (min-width: 64rem) { .display-col { font-size: clamp(2.3rem, 4.15vw, 5rem); } }
+  .display-sm { font-size: clamp(1.45rem, 2vw, 1.95rem); line-height: 1.2; letter-spacing: -0.005em; }
+  .lede { font-size: clamp(1.1rem, 1.35vw, 1.35rem); line-height: 1.55; color: color-mix(in oklab, var(--color-ivory) 82%, transparent); }
+
+  .wrap { width: 100%; max-width: 100rem; margin-inline: auto; padding-inline: clamp(1.25rem, 5vw, 5.5rem); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+    min-height: 3.1rem; padding: 0.7rem 1.7rem;
+    font-weight: 560; font-size: 1.08rem; line-height: 1.1;
+    border-radius: 999px 999px 999px 4px; /* one barb left sharp: the quill end */
+    transition: background-color 0.3s, color 0.3s, border-color 0.3s, filter 0.3s, transform 0.3s var(--ease-plume);
+  }
+  .btn:active { transform: scale(0.975); }
+  .btn[disabled], .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+  .btn-gold { background: linear-gradient(176deg, #f4dc94, #d9b440 38%, #bf9526); box-shadow: inset 0 1px 0 #fff3cd, 0 10px 34px -12px #d4af3780; color: var(--color-ink); }
+  .btn-gold:hover { filter: brightness(1.13); }
+  .btn-line { border: 1px solid color-mix(in oklab, var(--color-gold) 62%, transparent); background: rgb(4 26 30 / 0.5); }
+  .btn-line:hover { border-color: var(--color-gold); color: var(--color-gold); }
+
+  .text-link { text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--color-gold) 70%, transparent); text-decoration-thickness: 1px; text-underline-offset: 0.32em; transition: color 0.25s; }
+  .text-link:hover { color: var(--color-gold); }
+
+  /* Form fields: a line to write on, not a box */
+  .field-label { display: block; font-size: 1rem; font-weight: 520; margin-bottom: 0.35rem; }
+  .field {
+    width: 100%; background: transparent; color: var(--color-ivory);
+    border: 0; border-bottom: 1px solid color-mix(in oklab, var(--color-ivory) 34%, transparent);
+    border-radius: 0; padding: 0.6rem 0; font-size: 1.08rem; line-height: 1.4; min-height: 2.9rem;
+    transition: border-color 0.25s;
+  }
+  .field::placeholder { color: color-mix(in oklab, var(--color-ivory) 48%, transparent); }
+  .field:hover { border-color: color-mix(in oklab, var(--color-ivory) 65%, transparent); }
+  .field:focus { outline: none; border-color: var(--color-gold); box-shadow: 0 1px 0 var(--color-gold); }
+  .field[aria-invalid="true"] { border-color: var(--color-alert); }
+  select.field option { background: var(--color-ink-3); color: var(--color-ivory); }
+  .field-error { color: var(--color-alert); font-size: 0.93rem; margin-top: 0.4rem; }
+  /* Dashboards: quiet, dense enough to work in, one gold accent for the main action */
+  .dash { font-size: 1.06rem; line-height: 1.5; background: radial-gradient(70rem 40rem at 100% -10%, #07363d, transparent 70%), radial-gradient(60rem 40rem at 0 110%, #0a1f45 , transparent 65%), #041012; }
+  .panel { border: 1px solid var(--color-line); border-radius: 12px; padding: 1.25rem; background: color-mix(in oklab, var(--color-ink-2) 88%, transparent); min-width: 0; }
+  .dbtn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.4rem 1.05rem; border-radius: 8px; border: 1px solid color-mix(in oklab, var(--color-ivory) 26%, transparent); font-weight: 540; line-height: 1.2; transition: background-color 0.2s, border-color 0.2s; }
+  .dbtn:hover { border-color: color-mix(in oklab, var(--color-ivory) 60%, transparent); }
+  .dbtn:disabled { opacity: 0.55; cursor: default; }
+  .dbtn-main { background: linear-gradient(176deg, #f0d687, #d4af37 45%, #c09828); border-color: #b28c22; color: var(--color-ink); }
+  .dbtn-main:hover { filter: brightness(1.1); border-color: #b28c22; }
+  .dbtn-danger { color: var(--color-alert); border-color: color-mix(in oklab, var(--color-alert) 45%, transparent); }
+  .dbtn-danger:hover { border-color: var(--color-alert); }
+  .dfield { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid color-mix(in oklab, var(--color-ivory) 26%, transparent); background: #030c0e; color: var(--color-ivory); line-height: 1.4; }
+  .dfield:hover { border-color: color-mix(in oklab, var(--color-ivory) 48%, transparent); }
+  .dfield[aria-invalid="true"] { border-color: var(--color-alert); }
+  .dfield::placeholder { color: color-mix(in oklab, var(--color-ivory) 48%, transparent); }
+  .dfield option { background: var(--color-ink-3); }
+  .dtable { width: 100%; border-collapse: collapse; }
+  .dtable th { text-align: start; font-weight: 500; font-size: 0.95rem; color: var(--color-mute); padding: 0 1rem 0.6rem 0; white-space: nowrap; }
+  .dtable td { padding: 0.75rem 1rem 0.75rem 0; border-top: 1px solid var(--color-line); vertical-align: middle; }
+  .dtable :is(th, td):last-child { padding-inline-end: 0; }
+}
+
+@layer utilities {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .tnum { font-variant-numeric: tabular-nums; }
+}
+
+/* First visit: hold on black until the feather has formed. Set before first paint in layout.tsx. */
+html[data-intro="play"] { overflow: hidden; }
+html[data-intro="play"] .behind-intro { opacity: 0; visibility: hidden; }
+.behind-intro { transition: opacity 0.9s ease 0.05s; }
+/* the call agent's fan of feathers */
+.fan-feather { transform-origin: 180px 170px; transform: rotate(calc(var(--turn) * var(--fan))); transition: transform 1.3s var(--ease-plume); }
+.fan-eye { transform-origin: 180px 74px; transform: translateY(calc(var(--v) * -9px)) scale(calc(1 + var(--v) * 0.3)); }
+.fan-light { opacity: calc(var(--v) * 0.26); }
+/* charts draw themselves once when the page opens */
+.grow-bar { transform-origin: bottom; animation: grow-bar 0.7s var(--ease-plume) backwards; }
+.grow-line { transform-origin: left; animation: grow-line 0.9s var(--ease-plume) backwards; }
+@keyframes grow-bar { from { transform: scaleY(0); } }
+@keyframes grow-line { from { transform: scaleX(0); } }
+.intro-overlay { display: none; }
+html[data-intro="play"] .intro-overlay { display: block; }
+.intro-logo { opacity: 0; }
+.intro-overlay[data-playing] .intro-logo { animation: logo 3.7s linear both; }
+@keyframes logo {
+  0%, 35% { opacity: 0; filter: blur(9px); }
+  50%, 66% { opacity: 1; filter: blur(0); }
+  78%, 100% { opacity: 0; filter: blur(6px); }
+}
+
+/* Homepage scenes. A tall section scrolls; the pinned part inside it stays on screen. */
+.pin { position: sticky; top: 0; height: 100svh; overflow: clip; }
+@media (min-width: 64rem) { .pin-lg { position: sticky; top: 0; } }
+.still { display: none; }
+
+/* A canvas that melts into the page instead of ending in a straight line. */
+.soft-edges {
+  mask-image: linear-gradient(to bottom, transparent, #000 7%, #000 86%, transparent), linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
+  mask-composite: intersect;
+}
+
+/* Shade behind words is deep peacock, never grey, so the hall keeps its colour under it */
+.hero-shade { background: linear-gradient(180deg, rgb(2 12 15 / 0.72), transparent 22%), linear-gradient(90deg, rgb(2 15 19 / 0.88), rgb(2 15 19 / 0.64) 34%, transparent 62%); }
+.ideas-shade { background: linear-gradient(90deg, rgb(2 14 19 / 0.88), rgb(2 14 19 / 0.6) 34%, transparent 58%); }
+.read-shade { background: linear-gradient(90deg, rgb(2 14 19 / 0.84), rgb(2 14 19 / 0.6) 36%, transparent 60%); }
+.about-shade { background: linear-gradient(0deg, rgb(2 12 14 / 0.86), rgb(2 12 14 / 0.25) 38%, transparent 60%), linear-gradient(90deg, rgb(2 14 17 / 0.8), transparent 50%); }
+@media (max-width: 47.99rem) {
+  .hero-shade { background: linear-gradient(0deg, rgb(2 14 17 / 0.95) 8%, rgb(2 14 17 / 0.74) 42%, transparent 72%); }
+  .read-shade { background: rgb(2 13 17 / 0.72); }
+  .ideas-shade { background: linear-gradient(0deg, rgb(2 13 17 / 0.96) 20%, rgb(2 13 17 / 0.74) 48%, transparent 66%); }
+}
+
+.scroll-shaft { background: linear-gradient(var(--color-gold), var(--color-gold)) no-repeat 0 0 / 100% 40%, color-mix(in oklab, var(--color-gold) 28%, transparent); animation: shaft 2.6s var(--ease-plume) infinite; }
+@keyframes shaft { from { background-position: 0 -70%, 0 0; } to { background-position: 0 170%, 0 0; } }
+
+/* Three lines, each owning a third of the walk around the bird. --p is written by Experience.tsx */
+.about-line {
+  --q: calc((var(--p, 1) - 0.06 - var(--i) * 0.27) * 9);
+  opacity: clamp(0, var(--q), 1);
+  transform: translateY(calc((1 - clamp(0, var(--q), 1)) * 0.35em));
+}
+
+/* The gold shaft that threads the three strengths together */
+.shaft-list { position: relative; }
+.shaft-list::before { content: ""; position: absolute; left: 0; top: 0.4rem; bottom: 0.4rem; width: 1px; background: linear-gradient(var(--color-gold), color-mix(in oklab, var(--color-gold) 25%, transparent)); }
+
+.service-row .display { transition: transform 0.5s var(--ease-plume), color 0.3s; }
+.service-row[data-on] .display { color: var(--color-gold); }
+
+/* Panels that take turns in one place: concepts and process steps */
+.idea-panel { grid-area: 1 / 1; opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity 0.35s, transform 0.6s var(--ease-plume), visibility 0s 0.35s; }
+.idea-panel[data-on] { opacity: 1; visibility: visible; transform: none; transition-delay: 0.12s, 0.12s, 0s; }
+
+.founder-back { background: radial-gradient(75% 60% at 50% 42%, #007a92, transparent 80%), linear-gradient(200deg, #05424d, #04161a 82%); }
+.founder-back[data-index="1"] { background: radial-gradient(75% 60% at 50% 42%, #009a7a, transparent 80%), linear-gradient(180deg, #04483a, #041a15 82%); }
+.founder-back[data-index="2"] { background: radial-gradient(75% 60% at 50% 42%, #2158c4, transparent 80%), linear-gradient(160deg, #10347a, #060f22 82%); }
+.founder-initials { font-size: clamp(5.4rem, 9.6vw, 9.6rem); letter-spacing: -0.03em; }
+
+.chip { display: inline-flex; align-items: center; min-height: 2.9rem; padding: 0.4rem 1.1rem; border: 1px solid color-mix(in oklab, var(--color-ivory) 32%, transparent); border-radius: 999px; cursor: pointer; line-height: 1.2; transition: border-color 0.2s, background-color 0.2s, color 0.2s; }
+.chip:hover { border-color: var(--color-gold); }
+.chip:has(:checked) { background: var(--color-gold); border-color: var(--color-gold); color: var(--color-ink); font-weight: 560; }
+.chip:has(:focus-visible) { outline: 2px solid var(--color-gold); outline-offset: 3px; }
+
+/* Idea Lab demos */
+.demo::backdrop { backdrop-filter: blur(3px); }
+.demo[open] { animation: unfold 0.55s var(--ease-plume); }
+@keyframes unfold { from { opacity: 0; transform: translateY(28px) scale(0.985); } }
+.choice { min-height: 2.75rem; padding: 0.4rem 1rem; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--color-ivory) 30%, transparent); line-height: 1.2; text-align: start; transition: border-color 0.2s, background-color 0.2s; }
+.choice:hover { border-color: var(--color-gold); }
+.choice[aria-pressed="true"] { background: color-mix(in oklab, var(--hue, var(--color-peacock)) 82%, black); border-color: transparent; }
+.choice:disabled { opacity: 0.42; border-style: dashed; cursor: not-allowed; }
+.step { width: 2.75rem; height: 2.75rem; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--color-ivory) 30%, transparent); font-size: 1.2rem; line-height: 1; }
+.step:disabled { opacity: 0.35; }
+
+.skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 60; background: var(--color-gold); color: var(--color-ink); padding: 0.7rem 1.2rem; border-radius: 4px; font-weight: 560; }
+.skip-link:focus { top: 1rem; }
+
+/* No live 3D (reduced motion, data saver, no WebGL): stills, natural heights, everything visible. */
+html[data-tier="static"] .still { display: block; bottom: auto; height: 100svh; mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+html[data-tier="static"] .tall { height: auto; }
+html[data-tier="static"] .pin { position: relative; height: auto; min-height: 100svh; padding-block: 8rem 5rem; }
+html[data-tier="static"] .pin-lg { position: relative; }
+html[data-tier="static"] .about-line { opacity: 1; transform: none; }
+html[data-tier="static"] .idea-panel { grid-area: auto; opacity: 1; visibility: visible; transform: none; margin-bottom: 4.5rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
