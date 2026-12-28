@@ -4,7 +4,7 @@ import { PortfolioEditor } from "@/components/admin/editors";
 import { Empty, LoadError, Page, Panel, Status } from "@/components/dash/ui";
 import { requireFounder } from "@/lib/auth";
 import type { PortfolioItem } from "@/lib/site";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 
 export const metadata = { title: "Portfolio" };
 

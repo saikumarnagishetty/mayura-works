@@ -4,7 +4,7 @@
   "private": true,
   "description": "MAYURA WORKS - cinematic 3D digital agency website, founder dashboard and client portal",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "next dev",
@@ -13,9 +13,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "local": "node scripts/local/start.mjs",
-    "local:backend": "node scripts/local/backend.mjs",
+    "cloudflare:try": "node scripts/cloudflare.mjs try",
+    "cloudflare:deploy": "node scripts/cloudflare.mjs deploy",
     "test": "node --test scripts/tests/*.test.mjs",
-    "test:rls": "node --test scripts/tests/rls.test.mjs",
+    "test:d1": "node -e \"process.env.TEST_D1=1;require('node:child_process').spawnSync(process.execPath,['--test','scripts/tests/access.test.mjs'],{stdio:'inherit'})\"",
     "founder:create": "node scripts/create-founder.mjs",
     "assets:textures": "node scripts/assets/paint-textures.mjs",
     "assets:models": "node scripts/assets/run-blender.mjs && node scripts/assets/run-blender.mjs scripts/assets/build_peacock.py --lite",
@@ -28,12 +29,11 @@
     "@fontsource/jost": "^6.0.0",
     "@fontsource/marcellus": "^6.0.0",
     "@gsap/react": "^2.1.2",
+    "@opennextjs/cloudflare": "^1.21.2",
     "@pdf-lib/fontkit": "^1.1.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.3",
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.121.0",
     "gsap": "^3.15.1",
     "lenis": "^1.3.32",
     "motion": "^15.0.3",
@@ -49,7 +49,6 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.4",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
@@ -63,10 +62,10 @@
     "draco3dgltf": "^1.5.9",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
-    "jose": "^6.3.1",
     "ktx2-encoder": "^0.6.0",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
-    "typescript": "~5.9"
+    "typescript": "~5.9",
+    "wrangler": "^4.177.0"
   }
 }

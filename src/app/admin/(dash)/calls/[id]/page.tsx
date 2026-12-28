@@ -6,7 +6,7 @@ import { QuickSelect } from "@/components/dash/form";
 import { Empty, Page, Panel } from "@/components/dash/ui";
 import { requireStaff } from "@/lib/auth";
 import { talkTime, when } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { callStatuses, type Call } from "@/lib/types";
 
 export const metadata = { title: "AI call" };

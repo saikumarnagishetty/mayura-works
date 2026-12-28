@@ -3,7 +3,8 @@
  * client, project or payment, and none of it is ever sent to a real database: only
  * "npm run local -- --sample" uses this file, and only when the local database is empty.
  */
-import { createClient } from "@supabase/supabase-js";
+import { openDb } from "../../src/lib/db/client.ts";
+import { makeLink, setPassword } from "../../src/lib/db/logins.ts";
 
 /** Logins that exist only in the local sample database. */
 export const logins = {
@@ -23,17 +24,15 @@ const back = (months, day) => {
 };
 const at = (offset, time) => new Date(`${ist(offset)}T${time}:00+05:30`).toISOString();
 
-export async function addSampleData({ url, anonKey, serviceKey }) {
-  const open = (key) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+export async function addSampleData({ driver, blobs }) {
   const ok = ({ data, error }, what = "") => { if (error) throw new Error(`Sample data, ${what}: ${error.message}`); return data; };
-  const service = open(serviceKey);
+  const service = openDb(driver, blobs, { kind: "server" });
   const who = {};
   for (const [key, l] of Object.entries(logins)) {
-    const { user } = ok(await service.auth.admin.createUser({ email: l.email, password: l.password, email_confirm: true, user_metadata: { full_name: l.name } }), l.email);
-    if (l.role !== "client") ok(await service.from("profiles").update({ role: l.role }).eq("id", user.id).select(), "role");
-    const db = open(anonKey);
-    ok(await db.auth.signInWithPassword({ email: l.email, password: l.password }), "sign in");
-    who[key] = { id: user.id, db };
+    const { user } = await makeLink(driver, l.email, l.name);
+    await setPassword(driver, user, l.password, "");
+    if (l.role !== "client") ok(await service.from("profiles").update({ role: l.role }).eq("id", user).select(), "role");
+    who[key] = { id: user, db: openDb(driver, blobs, { kind: "user", id: user }) };
   }
   const f = who.founder.db;
   // one row at a time, so a column that a row leaves out gets its default value
@@ -86,7 +85,7 @@ export async function addSampleData({ url, anonKey, serviceKey }) {
   await add("notes", { entity_type: "client", entity_id: cafe.id, body: "Prefers calls after 4 pm." });
   for (const [project, kind, name, text] of [[site, "requirement", "menu-prices.txt", "Sample menu prices"], [site, "deliverable", "home-page-notes.txt", "Sample deliverable"], [site, "internal", "costing.txt", "Sample internal costing"], [booking, "deliverable", "user-guide.txt", "Sample user guide"]]) {
     const path = `${project.id}/${kind}/${crypto.randomUUID()}-${name}`, bytes = new TextEncoder().encode(`${text}\n`);
-    ok(await f.storage.from("project-files").upload(path, bytes, { contentType: "text/plain" }), name);
+    ok({ data: null, ...(await f.files("project-files").save(path, bytes)) }, name);
     await add("project_files", { project_id: project.id, kind, path, name, size_bytes: bytes.length, mime: "text/plain" });
   }
   // one invoice in every state, with small round amounts

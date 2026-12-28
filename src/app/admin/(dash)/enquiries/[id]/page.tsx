@@ -6,7 +6,7 @@ import { QuickSelect } from "@/components/dash/form";
 import { Page, Panel } from "@/components/dash/ui";
 import { requireStaff } from "@/lib/auth";
 import { day, size, when } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { enquiryStatuses, type Enquiry, type EnquiryFile } from "@/lib/types";
 
 export const metadata = { title: "Enquiry" };

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { signIn } from "@/app/auth/actions";
-import { hasSupabase } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 import { AuthFrame } from "./AuthFrame";
 import { Field, Form } from "./form";
 
@@ -17,7 +17,7 @@ export function SignIn({ side, next }: { side: "/admin" | "/client"; next?: stri
         </ul>
       }
     >
-      {!hasSupabase && <p role="alert" className="mb-5 rounded-lg border border-gold/50 px-4 py-3">The database is not connected yet, so nobody can sign in. The steps are in docs/SETUP.md.</p>}
+      {!hasDatabase && <p role="alert" className="mb-5 rounded-lg border border-gold/50 px-4 py-3">The database is not connected yet, so nobody can sign in. The steps are in docs/SETUP.md.</p>}
       <Form action={signIn} hidden={{ side, next }} submit="Sign in" className="space-y-5">
         <Field name="email" label="Email address" type="email" autoComplete="username" required />
         <Field name="password" label="Password" type="password" autoComplete="current-password" required />

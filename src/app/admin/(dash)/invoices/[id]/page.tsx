@@ -9,7 +9,7 @@ import { Empty, Page, Panel, Status } from "@/components/dash/ui";
 import { requireFounder } from "@/lib/auth";
 import { day, inr } from "@/lib/format";
 import { clientOptions, projectOptions } from "@/lib/options";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { invoiceStates, type Client, type Invoice, type InvoiceItem, type Payment } from "@/lib/types";
 
 export const metadata = { title: "Invoice" };

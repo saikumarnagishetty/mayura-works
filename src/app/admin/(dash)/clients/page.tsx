@@ -3,7 +3,7 @@ import { NewClient } from "@/components/admin/editors";
 import { Empty, LoadError, Page, Panel, Table } from "@/components/dash/ui";
 import { requireStaff } from "@/lib/auth";
 import { day } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import type { Client } from "@/lib/types";
 
 export const metadata = { title: "Clients" };

@@ -13,8 +13,8 @@ import { day, inr } from "@/lib/format";
 import { sendMail } from "@/lib/mail";
 import { tellClient } from "@/lib/notify";
 import { SITE_TAG } from "@/lib/site";
-import { serviceClient } from "@/lib/supabase/admin";
-import { userClient } from "@/lib/supabase/server";
+import { serviceClient, stores, userClient } from "@/lib/db";
+import { makeLink } from "@/lib/db/logins";
 import { callStatuses, enquiryStatuses, leadStages, milestoneStatuses, priorities, projectStatuses, revisionStatuses, taskStatuses } from "@/lib/types";
 
 /*
@@ -76,7 +76,7 @@ export async function remove(_: ActionState, form: FormData): Promise<ActionStat
   if (error) return failed(error);
   if (!gone.length) return failed(null, data.table === "invoices" ? "Only a draft can be deleted. Cancel a sent invoice instead." : "That record is no longer there. Refresh the page.");
   if (files?.data?.length) {
-    const { error: left } = await serviceClient().storage.from(data.table === "projects" ? "project-files" : "enquiry-attachments").remove(files.data.map((x) => x.path));
+    const { error: left } = await (await serviceClient()).files(data.table === "projects" ? "project-files" : "enquiry-attachments").remove(files.data.map((x: { path: string }) => x.path));
     if (left) console.error("[delete files]", left.message);
   }
   if (data.table === "portfolio_items") updateTag(SITE_TAG);
@@ -131,16 +131,8 @@ export async function saveClient(_: ActionState, form: FormData): Promise<Action
 
 /** Creates the login (or finds it) and returns a private link for choosing a password. */
 async function invite(email: string, name: string) {
-  const auth = serviceClient().auth.admin;
-  let made = await auth.generateLink({ type: "invite", email, options: { data: { full_name: name } } });
-  const existed = made.error?.code === "email_exists";
-  if (existed) made = await auth.generateLink({ type: "recovery", email });
-  if (made.error || !made.data.user || !made.data.properties) {
-    console.error("[invite]", made.error?.message);
-    return null;
-  }
-  const link = `${siteUrl}/auth/confirm?token_hash=${made.data.properties.hashed_token}&type=${existed ? "recovery" : "invite"}`;
-  return { user: made.data.user.id, link, existed };
+  const made = await makeLink((await stores()).driver, email, name);
+  return made && { user: made.user, link: `${siteUrl}${made.path}` };
 }
 
 async function mailInvite(email: string, link: string, what: string) {
@@ -296,7 +288,7 @@ export async function deleteFile(_: ActionState, form: FormData): Promise<Action
   const db = await userClient();
   const { data: row, error } = await db.from("project_files").delete().eq("id", data.id).select("path");
   if (error || !row.length) return failed(error, "That file is no longer there. Refresh the page.");
-  const { error: left } = await db.storage.from("project-files").remove(row.map((x) => x.path));
+  const { error: left } = await db.files("project-files").remove(row.map((x: { path: string }) => x.path));
   if (left) console.error("[delete file]", left.message);
   refresh();
   return done("Deleted.");
@@ -386,11 +378,10 @@ async function picture(form: FormData, field: string, folder: string): Promise<{
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = pictures[file.type];
   if (!kind || !kind[1](bytes)) return { bad: "Choose a JPG, PNG or WebP picture." };
-  const bucket = (await userClient()).storage.from("public-media");
   const path = `${folder}/${randomUUID()}.${kind[0]}`;
-  const { error } = await bucket.upload(path, bytes, { contentType: file.type, cacheControl: "31536000" });
+  const { error } = await (await userClient()).files("public-media").save(path, bytes);
   if (error) return { bad: "The picture did not upload. Try again." };
-  return { url: bucket.getPublicUrl(path).data.publicUrl };
+  return { url: `/media/${path}` };
 }
 
 const social = ["social_instagram", "social_linkedin", "social_youtube", "social_facebook", "social_whatsapp"] as const;

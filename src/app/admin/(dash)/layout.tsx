@@ -1,6 +1,6 @@
 import { Shell, type NavItem } from "@/components/dash/Shell";
 import { requireStaff } from "@/lib/auth";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const me = await requireStaff();

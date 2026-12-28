@@ -6,7 +6,7 @@ import { Empty, Page, Panel, Progress, Status } from "@/components/dash/ui";
 import { Uploader } from "@/components/dash/Uploader";
 import { requireClient } from "@/lib/auth";
 import { day, size, when } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { label, milestoneStatuses, projectStatuses, revisionStatuses, type Message, type Milestone, type Project, type ProjectFile, type Revision } from "@/lib/types";
 
 export const metadata = { title: "Your project" };

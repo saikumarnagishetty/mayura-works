@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Empty, LoadError, Page, Progress, Status } from "@/components/dash/ui";
 import { requireClient } from "@/lib/auth";
 import { day, inr } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { label, projectStatuses, type Invoice, type Project } from "@/lib/types";
 
 export default async function ClientHome() {

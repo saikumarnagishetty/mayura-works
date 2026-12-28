@@ -7,7 +7,7 @@ import { checkEnquiry, readAttachments, readEnquiry, type EnquiryErrors, type En
 import { siteUrl } from "@/lib/env";
 import { sendMail } from "@/lib/mail";
 import { scramble, visitorCode, withinLimits } from "@/lib/rate-limit";
-import { serviceClient } from "@/lib/supabase/admin";
+import { serviceClient } from "@/lib/db";
 
 export type EnquiryState = { status: "idle" | "error" | "sent"; message?: string; errors?: EnquiryErrors; reference?: string };
 
@@ -52,7 +52,7 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
   if (Object.keys(errors).length) return { status: "error", message: "Some details need another look.", errors };
 
   try {
-    const db = serviceClient();
+    const db = await serviceClient();
     const allowed = await withinLimits([[`enquiry:ip:${await visitorCode()}`, 5, 3600], [`enquiry:email:${scramble(values.email)}`, 3, 3600], ["enquiry:all", 60, 3600]]);
     if (!allowed) return { status: "error", message: `We have several enquiries from you already. Give us an hour, or email ${brand.email}.` };
 
@@ -63,7 +63,7 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
     const missed: string[] = [];
     for (const f of loaded) {
       const path = `${id}/${randomUUID()}.${extension(f.name)}`;
-      const up = await db.storage.from("enquiry-attachments").upload(path, f.bytes, { contentType: f.mime });
+      const up = await db.files("enquiry-attachments").save(path, f.bytes);
       const row = up.error ? up : await db.from("enquiry_files").insert({ enquiry_id: id, path, name: f.name, size_bytes: f.bytes.length, mime: f.mime });
       if (row.error) missed.push(f.name);
     }
@@ -82,7 +82,7 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
 
 /** The enquiry is already safe in the database. If the email fails, the dashboard shows that it did. */
 async function notify(id: string, v: EnquiryValues, files: number) {
-  const db = serviceClient();
+  const db = await serviceClient();
   try {
     await sendMail({
       to: process.env.ENQUIRY_NOTIFY_TO || brand.email,

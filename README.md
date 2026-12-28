@@ -2,13 +2,13 @@
 
 A cinematic 3D website for the agency, a founder dashboard at `/admin`, and a client portal at `/client`.
 
-Built with Next.js, TypeScript, Tailwind CSS, React Three Fiber, GSAP, Lenis, Motion and Supabase.
+Built with Next.js, TypeScript, Tailwind CSS, React Three Fiber, GSAP, Lenis and Motion. It runs on Cloudflare: Workers, D1 and Workers KV.
 
 ## See it on Windows
 
-Install [Node.js](https://nodejs.org) 20.19 or newer, then double-click `start-mayura.bat`.
+Install [Node.js](https://nodejs.org) 22.18 or newer, then double-click `start-mayura.bat`.
 
-The first start takes a few minutes because it installs the packages and builds the site. Until you connect Supabase it uses a private database on your own computer, in the `.local` folder. Nothing is sent anywhere, and emails are saved as files in `.local\outbox`.
+The first start takes a few minutes because it installs the packages and builds the site. It uses a private database on your own computer, in the `.local` folder, separate from the online one. Nothing is sent anywhere, and emails are saved as files in `.local\outbox`.
 
 To look around with made-up records, run this on a fresh copy:
 
@@ -20,7 +20,7 @@ The sample logins are at the top of `scripts/local/sample-data.mjs`. They exist 
 
 ## Put it online
 
-Follow [docs/SETUP.md](docs/SETUP.md): Supabase, email, the first founder login and Vercel.
+Follow [docs/SETUP.md](docs/SETUP.md): email, Cloudflare and the first founder login.
 
 ## Commands
 
@@ -28,8 +28,7 @@ Follow [docs/SETUP.md](docs/SETUP.md): Supabase, email, the first founder login 
 | --- | --- |
 | `npm run local` | Everything on this computer, with a local database |
 | `npm run local -- --fast` | The same, but the built version visitors get |
-| `npm run dev` | The website against the Supabase project in `.env.local` |
-| `npm run build` then `npm start` | The production version |
+| `npm run cloudflare:deploy` | Puts it online, or updates it |
 | `npm run founder:create -- "Full Name" email` | Creates a founder login (add `--local` for the local database) |
 | `npm test` | Tests the database access rules and the PDF fonts |
 | `npm run typecheck`, `npm run lint` | Code checks |
@@ -42,7 +41,8 @@ Follow [docs/SETUP.md](docs/SETUP.md): Supabase, email, the first founder login 
 | `src/app` | Pages, dashboards, server actions and downloads |
 | `src/three` | The 3D scene |
 | `src/content` | Services, concepts and default website text |
-| `supabase/migrations` | Tables and access rules |
+| `db/migrations` | Tables and business rules |
+| `src/lib/db` | The database code, logins, and who can see what (`rules.ts`) |
 | `scripts/assets` | The scripts that make the peacock, hall and feathers |
 | `scripts/local` | The local database and sample records |
 | `DESIGN.md` | Colours, type and design rules |

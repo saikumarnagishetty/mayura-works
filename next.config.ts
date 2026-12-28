@@ -4,9 +4,9 @@ import type { NextConfig } from "next";
 /** Founder photos found at build time. Until one exists, the site shows that founder's initials. */
 const founderPhotos = existsSync("public/founders") ? readdirSync("public/founders").filter((f) => /\.(jpe?g|png|webp)$/i.test(f)) : [];
 
-const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL) : null;
-const supabaseOrigin = supabase ? supabase.origin : "";
 const isDev = process.env.NODE_ENV === "development";
+/** Set by scripts/cloudflare.mjs. */
+const onCloudflare = process.env.ON_CLOUDFLARE === "yes";
 
 /**
  * 'unsafe-inline' scripts are needed because pages are statically rendered and Next.js writes
@@ -17,9 +17,9 @@ const csp = [
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:${isDev ? " 'unsafe-eval'" : ""}`,
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${supabaseOrigin}`,
+  "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' blob: data: ${supabaseOrigin} ${supabaseOrigin.replace(/^http/, "ws")} wss://generativelanguage.googleapis.com${isDev ? " ws:" : ""}`,
+  `connect-src 'self' blob: data: wss://generativelanguage.googleapis.com${isDev ? " ws:" : ""}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -31,20 +31,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   devIndicators: { position: "bottom-right" },
-  // the PDF invoice reads its fonts from disk, so hosting platforms must ship them with that route
-  outputFileTracingIncludes: { "/api/invoices/[id]": ["./node_modules/@fontsource/jost/files/jost-latin*-{400,600}-normal.woff2", "./node_modules/@fontsource/marcellus/files/marcellus-latin-400-normal.woff2"] },
-  env: { NEXT_PUBLIC_FOUNDER_PHOTOS: founderPhotos.join(",") },
+  env: { NEXT_PUBLIC_FOUNDER_PHOTOS: founderPhotos.join(","), ON_CLOUDFLARE: onCloudflare ? "yes" : "no" },
   images: {
+    unoptimized: onCloudflare, // resizing is a paid extra there, and the pictures are already small
     formats: ["image/avif", "image/webp"],
     qualities: [75, 85],
-    remotePatterns: supabase
-      ? [{ protocol: supabase.protocol.replace(":", "") as "http" | "https", hostname: supabase.hostname, port: supabase.port, pathname: "/storage/v1/object/public/**" }]
-      : [],
-    dangerouslyAllowLocalIP: supabase ? ["127.0.0.1", "localhost"].includes(supabase.hostname) : false,
   },
   experimental: {
     optimizePackageImports: ["@react-three/drei", "motion", "@react-three/postprocessing"],
-    // Room for 4 MB of enquiry attachments. Portal files go straight from the browser to storage.
+    // Room for 4 MB of enquiry attachments. Portal files go in pieces through api/upload.
     serverActions: { bodySizeLimit: "4.5mb" },
   },
   async headers() {

@@ -3,12 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import type { ActionState } from "@/lib/action";
-import { browserClient } from "@/lib/supabase/browser";
 
 type Saved = { project_id: string; kind: string; path: string; name: string; size_bytes: number; mime: string };
-const LIMIT = 50 * 1024 * 1024;
+const LIMIT = 50 * 1024 * 1024, PIECE = 5 * 1024 * 1024; // the size and count are checked again in api/upload
 
-/** Sends files straight from the browser to private storage, then records them on the project. */
+/** Sends each file in pieces to private storage, then records it on the project. */
 export function Uploader({ projectId, kinds, record, label = "Add files" }: { projectId: string; kinds: readonly (readonly [string, string])[]; record: (f: Saved) => Promise<ActionState>; label?: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -27,9 +26,10 @@ export function Uploader({ projectId, kinds, record, label = "Add files" }: { pr
       if (file.size > LIMIT) { missed.push(`${file.name} is over 50 MB`); continue; }
       const safe = file.name.normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/-+/g, "-").slice(-80) || "file";
       const path = `${projectId}/${kind}/${crypto.randomUUID()}-${safe}`;
-      const store = browserClient().storage.from("project-files");
-      const { error } = await store.upload(path, file, { contentType: file.type || "application/octet-stream" });
-      if (error) { missed.push(`${file.name} did not upload`); continue; }
+      let sent = true;
+      for (let n = 0; sent && (n === 0 || n * PIECE < file.size); n++)
+        sent = await fetch(`/api/upload?piece=${n}&path=${encodeURIComponent(path)}`, { method: "PUT", body: file.slice(n * PIECE, (n + 1) * PIECE), headers: { "Content-Type": "application/octet-stream" } }).then((r) => r.ok, () => false);
+      if (!sent) { missed.push(`${file.name} did not upload`); continue; }
       const saved = await record({ project_id: projectId, kind, path, name: file.name.slice(-255), size_bytes: file.size, mime: file.type.slice(0, 200) }).catch(() => ({ ok: false }) as ActionState);
       if (!saved.ok) missed.push(`${file.name} was not saved`);
     }

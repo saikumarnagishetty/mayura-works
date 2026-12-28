@@ -1,32 +1,60 @@
 /**
- * Proves the access rules against a real PostgreSQL running the real migrations.
- * Uses the same supabase-js client as the website. Run with: npm run test:rls
+ * Proves the access rules. Runs on SQLite, and again on Cloudflare's own D1 engine when
+ * TEST_D1=1 is set. Uses the same database code as the website. Run with: npm test
  */
-import { createClient } from "@supabase/supabase-js";
-import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { createBackend } from "../local/backend.mjs";
+import { openDb } from "../../src/lib/db/client.ts";
+import { makeLink, openLink, setPassword, signIn, signOut, viewerOf } from "../../src/lib/db/logins.ts";
+import { d1Driver, kvBlobs } from "../../src/lib/db/stores.ts";
+import { migrations, openLocal } from "../local/database.mjs";
 
-let be, service, anon;
-const people = {}, ids = {};
-const open = (key = be.anonKey) => createClient(be.url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+let store, service, anon;
+const people = {}, ids = {}, bytes = (s) => new TextEncoder().encode(s);
+const as = (actor) => openDb(store.driver, store.blobs, actor);
 const ok = ({ data, error }) => { assert.equal(error, null, error?.message); return data; };
 const blocked = ({ data, error }) => assert.ok(error || !data?.length, "this should have been refused");
+const text = async (stream) => new Response(stream).text();
+const tokenIn = (link) => new URL(link.path, "http://x").searchParams.get("token_hash");
+
+/** Cuts a migration into statements. A trigger keeps its inner semicolons. */
+function statements(sql) {
+  const out = [];
+  let now = "";
+  for (const line of sql.replace(/--.*$/gm, "").split(/\r?\n/)) {
+    now += `${line}\n`;
+    if (/^\s*create trigger/i.test(now) ? /^end;\s*$/.test(line) : /;\s*$/.test(line)) { out.push(now.trim()); now = ""; }
+  }
+  return out;
+}
+
+async function openStore() {
+  if (process.env.TEST_D1 !== "1") {
+    const folder = mkdtempSync(join(tmpdir(), "mayura-test-")), local = openLocal(join(folder, "t.db"), join(folder, "files"));
+    return { ...local, close: () => { local.close(); rmSync(folder, { recursive: true, force: true }); } };
+  }
+  const { getPlatformProxy } = await import("wrangler");
+  const folder = mkdtempSync(join(tmpdir(), "mayura-d1-")), configPath = join(folder, "wrangler.json");
+  writeFileSync(configPath, JSON.stringify({ name: "test", compatibility_date: "2026-12-01", d1_databases: [{ binding: "DB", database_name: "t", database_id: "t" }], kv_namespaces: [{ binding: "FILES", id: "t" }] }));
+  const { env, dispose } = await getPlatformProxy({ configPath, persist: false }), d1 = env.DB;
+  for (const m of migrations()) await d1.batch(statements(m.sql).map((s) => d1.prepare(s)));
+  return { driver: d1Driver(d1), blobs: kvBlobs(env.FILES), close: async () => { await dispose(); rmSync(folder, { recursive: true, force: true }); } };
+}
 
 async function person(name, role) {
-  const password = randomUUID();
-  const { user } = ok(await service.auth.admin.createUser({ email: `${name}@example.test`, password, email_confirm: true, user_metadata: { full_name: name, role: "founder" } }));
-  if (role !== "client") ok(await service.from("profiles").update({ role }).eq("id", user.id).select());
-  const db = open();
-  ok(await db.auth.signInWithPassword({ email: `${name}@example.test`, password }));
-  return { id: user.id, db };
+  const { user } = await makeLink(store.driver, `${name}@example.test`, name);
+  if (role !== "client") ok(await service.from("profiles").update({ role }).eq("id", user).select());
+  return { id: user, db: as({ kind: "user", id: user }) };
 }
 
 before(async () => {
-  be = await createBackend({ port: 0 });
-  service = open(be.serviceKey);
-  anon = open();
+  store = await openStore();
+  service = as({ kind: "server" });
+  anon = as({ kind: "visitor" });
   for (const [n, r] of [["founder", "founder"], ["founder2", "founder"], ["team", "team"], ["asha", "client"], ["bala", "client"], ["stranger", "client"]]) people[n] = await person(n, r);
   const f = people.founder.db;
   for (const n of ["asha", "bala"]) {
@@ -40,7 +68,7 @@ before(async () => {
     ok(await f.from("revision_requests").insert({ project_id: p.id, title: `${n} change` }).select());
     for (const kind of ["requirement", "deliverable", "internal"]) {
       const path = `${p.id}/${kind}/${n}.txt`;
-      ok(await f.storage.from("project-files").upload(path, new TextEncoder().encode(`${n} ${kind}`), { contentType: "text/plain" }));
+      assert.equal((await f.files("project-files").save(path, bytes(`${n} ${kind}`))).error, null);
       ok(await f.from("project_files").insert({ project_id: p.id, kind, path, name: `${n}.txt` }).select());
     }
     const items = [{ description: "Design", quantity: 2, unit_price: 5000 }];
@@ -51,7 +79,7 @@ before(async () => {
     ids[n] = { client: c.id, project: p.id, sent, draft };
   }
 });
-after(() => be.close());
+after(() => store.close());
 
 test("sign-up data cannot grant a role", async () => {
   const me = ok(await people.asha.db.from("profiles").select("role").eq("id", people.asha.id).single());
@@ -83,9 +111,10 @@ test("a client cannot write into another client's project", async () => {
   blocked(await db.from("messages").insert({ project_id: p, body: "hi" }).select());
   blocked(await db.from("revision_requests").insert({ project_id: p, title: "hi" }).select());
   blocked(await db.from("project_files").insert({ project_id: p, kind: "requirement", path: `${p}/requirement/x.txt`, name: "x" }).select());
-  assert.ok((await db.storage.from("project-files").upload(`${p}/requirement/x.txt`, new Uint8Array([1]))).error);
-  assert.ok((await db.storage.from("project-files").createSignedUrl(`${p}/deliverable/bala.txt`, 60)).error);
-  assert.ok((await db.storage.from("project-files").download(`${p}/requirement/bala.txt`)).error);
+  assert.ok((await db.files("project-files").save(`${p}/requirement/x.txt`, bytes("x"))).error);
+  assert.equal(await db.files("project-files").read(`${p}/deliverable/bala.txt`), null);
+  assert.equal(await db.files("project-files").read(`${p}/requirement/bala.txt`), null);
+  assert.ok((await db.files("project-files").remove([`${p}/requirement/bala.txt`])).error);
 });
 
 test("a client can use their own portal", async () => {
@@ -94,17 +123,18 @@ test("a client can use their own portal", async () => {
   assert.deepEqual([m.from_agency, m.sender_name, m.sender_id], [false, "asha", people.asha.id], "the message must be signed by the real sender");
   const r = ok(await db.from("revision_requests").insert({ project_id: p, title: "Bigger logo", status: "resolved", response: "done" }).select().single());
   assert.deepEqual([r.status, r.response], ["open", ""]);
-  ok(await db.storage.from("project-files").upload(`${p}/requirement/logo.txt`, new TextEncoder().encode("logo")));
+  for (const [i, part] of ["lo", "go"].entries()) assert.equal((await db.files("project-files").save(`${p}/requirement/logo.txt`, bytes(part), i)).error, null);
   ok(await db.from("project_files").insert({ project_id: p, kind: "requirement", path: `${p}/requirement/logo.txt`, name: "logo.txt" }).select());
-  const link = ok(await db.storage.from("project-files").createSignedUrl(`${p}/deliverable/asha.txt`, 60));
-  assert.equal(await (await fetch(link.signedUrl)).text(), "asha deliverable");
+  assert.equal(await text(await db.files("project-files").read(`${p}/requirement/logo.txt`)), "logo");
+  assert.ok((await db.files("project-files").save(`${p}/requirement/logo.txt`, bytes("changed"))).error, "a listed file cannot be replaced");
+  assert.equal(await text(await db.files("project-files").read(`${p}/deliverable/asha.txt`)), "asha deliverable");
 });
 
 test("internal material and drafts stay internal", async () => {
   const db = people.asha.db, p = ids.asha.project;
   for (const t of ["notes", "tasks", "leads", "meetings", "enquiries", "enquiry_files"]) assert.equal(ok(await db.from(t).select()).length, 0, t);
-  assert.ok((await db.storage.from("project-files").createSignedUrl(`${p}/internal/asha.txt`, 60)).error);
-  assert.ok((await db.storage.from("project-files").upload(`${p}/deliverable/fake.txt`, new Uint8Array([1]))).error);
+  for (const path of [`${p}/internal/asha.txt`, `${p}/requirement/../internal/asha.txt`, `${p}/internal/asha.txt#0`, `x/${p}/deliverable/asha.txt`]) assert.equal(await db.files("project-files").read(path), null, path);
+  assert.ok((await db.files("project-files").save(`${p}/deliverable/fake.txt`, bytes("x"))).error);
   blocked(await db.from("project_files").insert({ project_id: p, kind: "deliverable", path: `${p}/deliverable/fake.txt`, name: "x" }).select());
   blocked(await db.from("invoices").select().eq("id", ids.asha.draft));
 });
@@ -197,6 +227,52 @@ test("AI calls are for founders and the team only", async () => {
   blocked(await team.from("calls").delete().eq("id", call.id).select("id"));
   assert.deepEqual(ok(await team.from("call_stats").select("calls,spoke,details,seconds")), [{ calls: 1, spoke: 1, details: 1, seconds: 60 }]);
   assert.equal(ok(await people.founder.db.from("calls").delete().eq("id", call.id).select("id")).length, 1);
+});
+
+test("logins, sessions and links cannot be reached or reused", async () => {
+  for (const db of [anon, people.asha.db, people.founder.db, service]) for (const t of ["logins", "sessions", "login_links", "rate_limits", "invoice_counters", "sqlite_master", "clients; drop table clients"]) assert.ok((await db.from(t).select()).error, t);
+  const d = store.driver, email = "new@example.test";
+  assert.equal(await makeLink(d, "nobody@example.test"), null, "a reset must not create a login");
+  const invite = await makeLink(d, "New@Example.test", "New Person"), token = tokenIn(invite);
+  assert.equal(invite.type, "invite");
+  assert.equal(await signIn(d, email, ""), null, "no password chosen yet");
+  const first = await openLink(d, token);
+  assert.equal((await viewerOf(d, first)).role, "client");
+  assert.equal(await openLink(d, token), null, "a link works once");
+  await setPassword(d, invite.user, "a long password", first);
+  assert.equal(await signIn(d, email, "wrong password"), null);
+  const second = await signIn(d, "NEW@example.test", "a long password");
+  assert.equal((await viewerOf(d, second)).id, invite.user);
+  assert.equal((await makeLink(d, email)).type, "recovery");
+  await setPassword(d, invite.user, "another password", second);
+  assert.equal(await viewerOf(d, first), null, "a new password signs other devices out");
+  assert.ok(await viewerOf(d, second));
+  await signOut(d, second);
+  assert.equal(await viewerOf(d, second), null);
+  const late = await makeLink(d, email);
+  await d.all({ sql: "update login_links set expires_at = '2020-01-01T00:00:00.000Z' where user_id = ?", params: [invite.user] });
+  assert.equal(await openLink(d, tokenIn(late)), null, "an old link has expired");
+});
+
+test("names and values cannot carry commands", async () => {
+  const db = people.asha.db;
+  for (const c of ["id) or 1=1 --", "id = id or name"]) assert.ok((await db.from("clients").select().eq(c, "x")).error, c);
+  assert.ok((await db.from("projects").select("id, (select password_hash from logins)")).error);
+  assert.ok((await db.from("projects").select().order("name; delete from projects")).error);
+  assert.ok((await db.from("messages").insert({ project_id: ids.asha.project, "body) select 1 --": "x" })).error);
+  assert.equal(ok(await db.from("projects").select().eq("name", "x' or '1'='1")).length, 0);
+  assert.ok((await as({ kind: "user", id: "' or 1=1 --" }).from("projects").select()).error);
+});
+
+test("invoice numbers follow the Indian financial year and rupees round correctly", async () => {
+  const db = people.founder.db, make = (issue, items, more = {}) => db.rpc("save_invoice", { p_id: null, p_client_id: ids.asha.client, p_project_id: null, p_issue_date: issue, p_due_date: "2030-01-01", p_gst_rate: 18, p_notes: "", p_items: items, ...more });
+  const one = ok(await make("2028-03-31", [{ description: "a", quantity: 1.15, unit_price: 99.99 }, { description: "b", quantity: 3, unit_price: 0.1 }]));
+  const two = ok(await make("2028-04-01", [{ description: "a", quantity: 1, unit_price: 1 }]));
+  const a = ok(await db.from("invoice_overview").select().eq("id", one).single()), b = ok(await db.from("invoice_overview").select().eq("id", two).single());
+  assert.deepEqual([a.number, b.number], ["MW-2728-0001", "MW-2829-0001"]);
+  assert.deepEqual([a.subtotal, a.gst, a.total], [115.29, 20.75, 136.04]);
+  ok(await make("2028-04-01", [{ description: "z", quantity: 2, unit_price: 5 }], { p_id: two }));
+  assert.deepEqual(ok(await db.from("invoice_items").select("description,quantity").eq("invoice_id", two)), [{ description: "z", quantity: 2 }]);
 });
 
 test("the rate limit closes after the allowed number", async () => {

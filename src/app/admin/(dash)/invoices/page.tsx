@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Empty, LoadError, Page, Panel, Status, Table, Tabs } from "@/components/dash/ui";
 import { requireFounder } from "@/lib/auth";
 import { day, inr } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { invoiceStates, type Invoice } from "@/lib/types";
 
 export const metadata = { title: "Invoices" };

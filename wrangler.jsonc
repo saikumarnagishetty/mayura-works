@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mayura-works",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // the name here must match "name" above
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "mayura-works" }],
+  // finished pages are kept here, and the two objects below notice when one is out of date
+  "kv_namespaces": [
+    { "binding": "NEXT_INC_CACHE_KV" },
+    // project files, enquiry attachments and pictures added in the dashboard
+    { "binding": "FILES" }
+  ],
+  "d1_databases": [{ "binding": "DB", "database_name": "mayura-works", "migrations_dir": "db/migrations" }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" },
+      { "name": "NEXT_TAG_CACHE_DO_SHARDED", "class_name": "DOShardedTagCache" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler", "DOShardedTagCache"] }],
+  "observability": { "enabled": true }
+}

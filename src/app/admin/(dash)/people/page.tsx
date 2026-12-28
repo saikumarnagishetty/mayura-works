@@ -4,7 +4,7 @@ import { QuickSelect } from "@/components/dash/form";
 import { LoadError, Page, Panel, Table } from "@/components/dash/ui";
 import { requireFounder } from "@/lib/auth";
 import { day } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import type { Profile } from "@/lib/types";
 
 export const metadata = { title: "People" };

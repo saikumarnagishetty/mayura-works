@@ -3,7 +3,7 @@ import { Area, Field, Form } from "@/components/dash/form";
 import { LoadError, Page, Panel } from "@/components/dash/ui";
 import { siteDefaults, type Founder, type SiteContent } from "@/content/site";
 import { requireFounder } from "@/lib/auth";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 
 export const metadata = { title: "Website content" };
 const social = [["social_instagram", "Instagram"], ["social_linkedin", "LinkedIn"], ["social_youtube", "YouTube"], ["social_facebook", "Facebook"], ["social_whatsapp", "WhatsApp"]] as const;
@@ -38,7 +38,7 @@ export default async function Content() {
                 <div className="grid gap-4 sm:grid-cols-2"><Field name="name" label="Name" defaultValue={x.name} /><Field name="role" label="Role" defaultValue={x.role} /></div>
                 <Area name="bio" label="Biography" defaultValue={x.bio} />
                 <Field name="photo" label="Photo" type="file" accept="image/jpeg,image/png,image/webp" hint="A real portrait, taller than wide, up to 4 MB. Until there is one, the website shows initials." />
-                {x.photo_url?.startsWith("http") && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="clear_photo" value="yes" className="h-5 w-5 accent-gold" />Remove the current photo</label>}
+                {x.photo_url?.startsWith("/media/") && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="clear_photo" value="yes" className="h-5 w-5 accent-gold" />Remove the current photo</label>}
                 <div className="grid gap-4 sm:grid-cols-3"><Field name="linkedin" label="LinkedIn" type="url" placeholder="https://" defaultValue={link(x, "LinkedIn")} /><Field name="instagram" label="Instagram" type="url" placeholder="https://" defaultValue={link(x, "Instagram")} /><Field name="website" label="Website" type="url" placeholder="https://" defaultValue={link(x, "Website")} /></div>
               </Form>
             </Panel>

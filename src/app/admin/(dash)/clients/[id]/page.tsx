@@ -8,7 +8,7 @@ import { Empty, Page, Panel, Progress, Status } from "@/components/dash/ui";
 import { requireStaff } from "@/lib/auth";
 import { day, inr } from "@/lib/format";
 import { clientOptions, people } from "@/lib/options";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { invoiceStates, type Client, type Invoice, type Project } from "@/lib/types";
 
 export const metadata = { title: "Client" };

@@ -1,34 +1,23 @@
 "use server";
 
-import { createHash } from "node:crypto";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { done, f, failed, read, type ActionState } from "@/lib/action";
 import { getViewer } from "@/lib/auth";
-import { hasSupabase, siteUrl } from "@/lib/env";
+import { hasDatabase, siteUrl } from "@/lib/env";
 import { sendMail } from "@/lib/mail";
-import { serviceClient } from "@/lib/supabase/admin";
-import { userClient } from "@/lib/supabase/server";
-
-const hash = (s: string) => createHash("sha256").update(`${process.env.RATE_LIMIT_SALT ?? "mayura"}:${s}`).digest("hex").slice(0, 40);
+import { scramble, visitorCode, withinLimits } from "@/lib/rate-limit";
+import { dropSession, keepSession, sessionToken, stores, userClient } from "@/lib/db";
+import * as logins from "@/lib/db/logins";
 
 /** False once a visitor, or anyone aiming at one address, has tried too often. */
 async function allowed(what: string, email: string, limit: number) {
-  const h = await headers();
-  const ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
-  const db = serviceClient();
-  for (const [key, n] of [[`${what}:ip:${hash(ip)}`, limit * 3], [`${what}:email:${hash(email)}`, limit]] as const) {
-    const { data, error } = await db.rpc("hit_rate_limit", { p_key: key, p_limit: n, p_window_seconds: 900 });
-    if (error) throw new Error(error.message);
-    if (!data) return false;
-  }
-  return true;
+  return withinLimits([[`${what}:ip:${await visitorCode()}`, limit * 3, 900], [`${what}:email:${scramble(email)}`, limit, 900]]);
 }
 
 export async function signIn(_: ActionState, form: FormData): Promise<ActionState> {
-  if (!hasSupabase) return { ok: false, message: "The database is not connected yet. Follow docs/SETUP.md." };
+  if (!hasDatabase) return { ok: false, message: "The database is not connected yet. Follow docs/SETUP.md." };
   const { data, bad } = read(z.object({ email: f.email, password: z.string().min(1, "Enter your password."), side: z.enum(["/admin", "/client"]), next: z.string().default("") }), form);
   if (bad) return bad;
   try {
@@ -37,21 +26,22 @@ export async function signIn(_: ActionState, form: FormData): Promise<ActionStat
     console.error("[sign in]", e);
     return { ok: false, message: "Sign-in is not available right now. Try again in a minute." };
   }
-  const db = await userClient();
-  const { data: s, error } = await db.auth.signInWithPassword({ email: data.email, password: data.password });
-  if (error || !s.user) return { ok: false, message: error?.code === "invalid_credentials" || error?.status === 400 ? "That email and password do not match." : "Sign-in is not available right now. Try again in a minute." };
-  const { data: p } = await db.from("profiles").select("role").eq("id", s.user.id).maybeSingle();
-  const right = p && (data.side === "/admin") === (p.role !== "client");
-  if (!right) {
-    await db.auth.signOut();
+  const { driver } = await stores();
+  const token = await logins.signIn(driver, data.email, data.password);
+  if (!token) return { ok: false, message: "That email and password do not match." };
+  const viewer = await logins.viewerOf(driver, token);
+  if (!viewer || (data.side === "/admin") !== (viewer.role !== "client")) {
+    await logins.signOut(driver, token);
     return { ok: false, message: data.side === "/admin" ? "This account is for the client portal. Use the client login." : "This is a founder or team account. Use the founder login." };
   }
+  await keepSession(token);
   // only ever return to a page on the same side of this website
   redirect(new RegExp(`^${data.side}/[\\w/-]+$`).test(data.next) ? data.next : data.side);
 }
 
 export async function signOut(side: string) {
-  await (await userClient()).auth.signOut();
+  await logins.signOut((await stores()).driver, await sessionToken());
+  await dropSession();
   redirect(side === "/client" ? "/client/login" : "/admin/login");
 }
 
@@ -59,9 +49,9 @@ export async function signOut(side: string) {
 export async function acceptLink(_: ActionState, form: FormData): Promise<ActionState> {
   const { data, bad } = read(z.object({ token_hash: z.string().regex(/^[\w-]{20,200}$/), type: z.enum(["invite", "recovery"]) }), form);
   if (bad) return { ok: false, message: "This link is incomplete. Open it again from the email." };
-  const db = await userClient();
-  const { error } = await db.auth.verifyOtp({ token_hash: data.token_hash, type: data.type });
-  if (error) return { ok: false, message: "This link has expired or was already used. Ask for a new one." };
+  const session = await logins.openLink((await stores()).driver, data.token_hash);
+  if (!session) return { ok: false, message: "This link has expired or was already used. Ask for a new one." };
+  await keepSession(session);
   redirect("/auth/password");
 }
 
@@ -74,8 +64,7 @@ export async function setPassword(_: ActionState, form: FormData): Promise<Actio
   if (bad) return bad;
   const viewer = await getViewer();
   if (!viewer) return { ok: false, message: "Your session ended. Open the link from your email again." };
-  const { error } = await (await userClient()).auth.updateUser({ password: data.password });
-  if (error) return { ok: false, message: error.code === "same_password" ? "Choose a password you have not used here before." : error.code === "weak_password" ? "That password is too easy to guess. Choose a longer one." : "The password was not changed. Try again." };
+  await logins.setPassword((await stores()).driver, viewer.id, data.password, await sessionToken());
   redirect(viewer.role === "client" ? "/client" : "/admin");
 }
 
@@ -99,14 +88,15 @@ export async function requestReset(_: ActionState, form: FormData): Promise<Acti
     console.error("[reset]", e instanceof Error ? e.message : e);
     return answer;
   }
+  const { driver } = await stores();
   // after the reply, so the time it takes does not reveal whether the account exists
   after(async () => {
     try {
-      const { data: link } = await serviceClient().auth.admin.generateLink({ type: "recovery", email: data.email });
-      if (!link?.properties) return;
+      const link = await logins.makeLink(driver, data.email);
+      if (!link) return;
       await sendMail({
         to: data.email, subject: "Reset your MAYURA WORKS password",
-        text: `Open this link to choose a new password:\n\n${siteUrl}/auth/confirm?token_hash=${link.properties.hashed_token}&type=recovery\n\nIf you did not ask for this, ignore this email. Your password has not changed.`,
+        text: `Open this link to choose a new password:\n\n${siteUrl}${link.path}\n\nIf you did not ask for this, ignore this email. Your password has not changed.`,
       });
     } catch (e) {
       console.error("[reset]", e instanceof Error ? e.message : e);

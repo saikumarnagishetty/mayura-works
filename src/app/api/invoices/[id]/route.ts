@@ -1,13 +1,13 @@
-import { hasSupabase } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 import { invoicePdf } from "@/lib/invoice-pdf";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import type { Client, Invoice, InvoiceItem } from "@/lib/types";
 
 /** The invoice as a PDF. A client can only reach their own, and never a draft. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const missing = () => new Response("This invoice is not available to your login.", { status: 404 });
-  if (!hasSupabase || !/^[0-9a-f-]{36}$/i.test(id)) return missing();
+  if (!hasDatabase || !/^[0-9a-f-]{36}$/i.test(id)) return missing();
   const db = await userClient();
   const { data } = await db.from("invoice_overview").select("*").eq("id", id).maybeSingle();
   if (!data) return missing();

@@ -3,7 +3,7 @@ import { RevenueBars, type MonthRow } from "@/components/admin/RevenueBars";
 import { Empty, LoadError, Page, Panel, Status, Table } from "@/components/dash/ui";
 import { requireFounder } from "@/lib/auth";
 import { day, inr, today } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { invoiceStates, type Invoice } from "@/lib/types";
 
 export const metadata = { title: "Revenue" };

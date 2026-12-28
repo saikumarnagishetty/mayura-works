@@ -4,7 +4,7 @@ import { Empty, LoadError, Page, Panel, Progress, Status, Table, Tabs } from "@/
 import { requireStaff } from "@/lib/auth";
 import { day, isLate } from "@/lib/format";
 import { clientOptions, nameIn, people } from "@/lib/options";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { label, projectStatuses, type Project } from "@/lib/types";
 
 export const metadata = { title: "Projects" };
@@ -13,7 +13,7 @@ export default async function Projects({ searchParams }: { searchParams: Promise
   await requireStaff();
   const finished = (await searchParams).show === "finished";
   let q = (await userClient()).from("project_overview").select("*").order("deadline", { ascending: true, nullsFirst: false });
-  q = finished ? q.in("status", ["completed", "cancelled"]) : q.not("status", "in", "(completed,cancelled)");
+  q = finished ? q.in("status", ["completed", "cancelled"]) : q.notIn("status", ["completed", "cancelled"]);
   const [{ data, error }, clients, staff] = await Promise.all([q, clientOptions(), people()]);
   const rows = (data ?? []) as Project[];
   return (

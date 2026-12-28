@@ -6,7 +6,7 @@ import { Empty, LoadError, Page, Panel, Status, Table, Tabs } from "@/components
 import { siteDefaults } from "@/content/site";
 import { requireStaff } from "@/lib/auth";
 import { talkTime, today, when } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { callStatuses, label, type Call } from "@/lib/types";
 
 export const metadata = { title: "AI calls" };

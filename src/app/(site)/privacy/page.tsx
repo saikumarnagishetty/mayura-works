@@ -22,7 +22,7 @@ export default async function Privacy() {
         { title: "Who can see it", body: [
           "The founders of MAYURA WORKS and team members working on your project. Clients can see only their own projects, files and invoices.",
           "When you talk to the AI agent, your voice goes straight from your browser to Google, whose Gemini service listens and answers. Google handles it under its own terms. Please do not share passwords, bank details or identity numbers on a call.",
-          "Your data is held by the services that run this website: Supabase for the database and files, our hosting provider for the website itself, and our email provider for notifications. We share data with anyone else only when the law requires it.",
+          "Your data is held by the services that run this website: Cloudflare for the website, the database and files, and our email provider for notifications. We share data with anyone else only when the law requires it.",
         ] },
         { title: "Cookies", body: ["The public website sets no cookies. It remembers, until you close the tab, that you have already seen the opening animation. The client portal and founder dashboard use a sign-in cookie, which is needed for them to work."] },
         { title: "How long we keep it", body: ["Enquiries and call transcripts that do not become projects are deleted within 24 months. Project and invoice records are kept for as long as Indian tax law requires."] },

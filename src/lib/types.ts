@@ -1,4 +1,4 @@
-/** Rows as the API returns them. Kept by hand to match supabase/migrations. */
+/** Rows as the database returns them. Kept by hand to match db/migrations. */
 export type Id = string;
 
 export const leadStages = [

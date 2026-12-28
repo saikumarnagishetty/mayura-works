@@ -2,7 +2,7 @@ import "server-only";
 import { brand } from "@/content/site";
 import { siteUrl } from "./env";
 import { sendMail } from "./mail";
-import { serviceClient } from "./supabase/admin";
+import { serviceClient } from "./db";
 
 /*
  * Short emails that say something happened in a project. They run after the reply has been
@@ -10,7 +10,7 @@ import { serviceClient } from "./supabase/admin";
  */
 
 async function project(id: string) {
-  const { data } = await serviceClient().from("projects").select("name,client_id").eq("id", id).maybeSingle();
+  const { data } = await (await serviceClient()).from("projects").select("name,client_id").eq("id", id).maybeSingle();
   return data as { name: string; client_id: string } | null;
 }
 
@@ -18,7 +18,7 @@ export async function tellClient(projectId: string, what: string, body: string) 
   try {
     const p = await project(projectId);
     if (!p) return;
-    const db = serviceClient();
+    const db = await serviceClient();
     const { data: members } = await db.from("client_members").select("user_id").eq("client_id", p.client_id);
     if (!members?.length) return;
     const { data: people } = await db.from("profiles").select("email").in("id", members.map((m) => m.user_id));

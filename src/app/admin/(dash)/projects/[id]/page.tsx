@@ -10,7 +10,7 @@ import { Uploader } from "@/components/dash/Uploader";
 import { requireStaff } from "@/lib/auth";
 import { day, isLate, size, when } from "@/lib/format";
 import { clientOptions, nameIn, people } from "@/lib/options";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { fileKinds, label, milestoneStatuses, projectStatuses, revisionStatuses, taskStatuses, type Message, type Milestone, type Project, type ProjectFile, type Revision, type Task } from "@/lib/types";
 
 export const metadata = { title: "Project" };

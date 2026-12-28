@@ -1,19 +1,17 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type RGB } from "pdf-lib";
 import { brand } from "@/content/site";
 import { day, inr } from "./format";
+import { invoiceFonts } from "./invoice-fonts";
 import type { Client, Invoice, InvoiceItem } from "./types";
 import { woff2ToTtf } from "./woff2";
 
-const kept = new Map<string, Promise<Buffer>>();
+const kept = new Map<string, Buffer>();
 /** The website's own fonts, unpacked once and then remembered. */
-const font = (family: string, file: string) => {
-  const path = join(process.cwd(), "node_modules/@fontsource", family, "files", file);
-  if (!kept.has(path)) kept.set(path, readFile(path).then(woff2ToTtf));
-  return kept.get(path)!;
+const font = (name: keyof typeof invoiceFonts) => {
+  if (!kept.has(name)) kept.set(name, woff2ToTtf(Buffer.from(invoiceFonts[name], "base64")));
+  return kept.get(name)!;
 };
 const ink = rgb(0.02, 0.1, 0.11), soft = rgb(0.33, 0.4, 0.4), gold = rgb(0.72, 0.56, 0.14), rule = rgb(0.84, 0.86, 0.84), peacock = rgb(0, 0.24, 0.29);
 
@@ -26,8 +24,8 @@ export async function invoicePdf(invoice: Invoice, items: InvoiceItem[], client:
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   const [r, rx, b, bx, d] = await Promise.all([
-    font("jost", "jost-latin-400-normal.woff2"), font("jost", "jost-latin-ext-400-normal.woff2"), font("jost", "jost-latin-600-normal.woff2"), font("jost", "jost-latin-ext-600-normal.woff2"), font("marcellus", "marcellus-latin-400-normal.woff2"),
-  ].map(async (f) => pdf.embedFont(await f, { subset: true })));
+    font("regular"), font("regularExt"), font("bold"), font("boldExt"), font("display"),
+  ].map((f) => pdf.embedFont(f, { subset: true })));
   type Face = [PDFFont, PDFFont];
   const regular: Face = [r, rx], bold: Face = [b, bx], display: Face = [d, rx];
   const sets = new Map([r, rx, b, bx, d].map((f) => [f, new Set(f.getCharacterSet())]));

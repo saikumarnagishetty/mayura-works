@@ -4,7 +4,7 @@ import { Empty, LoadError, Page, Panel, Tabs } from "@/components/dash/ui";
 import { requireStaff } from "@/lib/auth";
 import { hourAgo, when } from "@/lib/format";
 import { clientOptions, nameIn } from "@/lib/options";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import type { Meeting } from "@/lib/types";
 
 export const metadata = { title: "Meetings" };

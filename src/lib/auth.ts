@@ -1,25 +1,17 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import { cache } from "react";
-import { hasSupabase } from "./env";
-import { userClient } from "./supabase/server";
+import { currentViewer } from "./db";
+import type { Viewer } from "./db/logins";
+import { hasDatabase } from "./env";
 
-export type Role = "founder" | "team" | "client";
-export type Viewer = { id: string; email: string; full_name: string; phone: string; role: Role };
+export type { Viewer };
 
-/** The signed-in person, checked with the auth server (never trusted from the cookie alone). */
-export const getViewer = cache(async (): Promise<Viewer | null> => {
-  if (!hasSupabase) return null;
-  const db = await userClient();
-  const { data } = await db.auth.getUser();
-  if (!data.user) return null;
-  const { data: profile } = await db.from("profiles").select("id,email,full_name,phone,role").eq("id", data.user.id).maybeSingle();
-  return profile as Viewer | null;
-});
+/** The signed-in person, checked against the database (never trusted from the cookie alone). */
+export const getViewer = async (): Promise<Viewer | null> => (hasDatabase ? currentViewer() : null);
 
 /**
  * Every dashboard page and every action calls one of these. They decide what is shown;
- * Row Level Security separately decides what the database will hand over.
+ * lib/db/rules.ts separately decides what the database will hand over.
  */
 export async function requireStaff() {
   const v = await getViewer();

@@ -3,7 +3,7 @@ import { Pipeline } from "@/components/admin/Pipeline";
 import { LoadError, Page } from "@/components/dash/ui";
 import { requireStaff } from "@/lib/auth";
 import { people } from "@/lib/options";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import type { Lead } from "@/lib/types";
 
 export const metadata = { title: "Pipeline" };

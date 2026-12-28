@@ -1,5 +1,5 @@
 import "server-only";
-import { userClient } from "./supabase/server";
+import { userClient } from "./db";
 import type { Id } from "./types";
 
 export type Option = readonly [value: string, label: string];

@@ -2,7 +2,7 @@ import { addNote, remove } from "@/app/admin/actions";
 import { Area, Form } from "@/components/dash/form";
 import { Empty, Panel } from "@/components/dash/ui";
 import { when } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import type { Note } from "@/lib/types";
 
 export const Delete = ({ table, id, to, what, label = "Delete" }: { table: string; id: string; to?: string; what: string; label?: string }) => (

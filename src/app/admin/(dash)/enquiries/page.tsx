@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Empty, LoadError, Page, Panel, Status, Table, Tabs } from "@/components/dash/ui";
 import { requireStaff } from "@/lib/auth";
 import { when } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { enquiryStatuses, label, type Enquiry } from "@/lib/types";
 
 export const metadata = { title: "Enquiries" };

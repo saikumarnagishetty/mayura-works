@@ -4,7 +4,7 @@ import { QuickSelect } from "@/components/dash/form";
 import { Empty, LoadError, Page, Panel, Progress, Status } from "@/components/dash/ui";
 import { requireStaff } from "@/lib/auth";
 import { day, hourAgo, inr, isLate, today, when } from "@/lib/format";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { invoiceStates, taskStatuses, type Call, type Enquiry, type Invoice, type Meeting, type Project, type Task } from "@/lib/types";
 
 export default async function Overview() {
@@ -14,8 +14,8 @@ export default async function Overview() {
   const month = `${today().slice(0, 7)}-01`;
   const [enquiries, leads, projects, tasks, late, meetings, invoices, paid, calls] = await Promise.all([
     db.from("enquiries").select("id,full_name,business_name,services,created_at,status,notify_error", { count: "exact" }).eq("status", "new").order("created_at", { ascending: false }).limit(5),
-    db.from("leads").select("id", { count: "exact", head: true }).not("stage", "in", "(completed,lost)"),
-    db.from("project_overview").select("*", { count: "exact" }).not("status", "in", "(completed,cancelled)").order("deadline", { ascending: true, nullsFirst: false }).limit(6),
+    db.from("leads").select("id", { count: "exact", head: true }).notIn("stage", ["completed", "lost"]),
+    db.from("project_overview").select("*", { count: "exact" }).notIn("status", ["completed", "cancelled"]).order("deadline", { ascending: true, nullsFirst: false }).limit(6),
     db.from("tasks").select("*").eq("assignee_id", me.id).neq("status", "done").order("due_date", { ascending: true, nullsFirst: false }).limit(7),
     db.from("tasks").select("id", { count: "exact", head: true }).neq("status", "done").lt("due_date", today()),
     db.from("meetings").select("*").gte("starts_at", hourAgo()).order("starts_at").limit(5),

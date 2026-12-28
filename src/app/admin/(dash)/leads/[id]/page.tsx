@@ -8,7 +8,7 @@ import { Empty, Page, Panel } from "@/components/dash/ui";
 import { requireStaff } from "@/lib/auth";
 import { when } from "@/lib/format";
 import { clientOptions, people } from "@/lib/options";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import type { Lead, Meeting } from "@/lib/types";
 
 export const metadata = { title: "Lead" };

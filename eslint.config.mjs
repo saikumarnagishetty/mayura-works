@@ -11,5 +11,5 @@ export default defineConfig([
     files: ["src/three/**/*.{ts,tsx}"],
     rules: { "react-hooks/immutability": "off", "react-hooks/refs": "off", "react-hooks/purity": "off" },
   },
-  globalIgnores([".next/**", "out/**", "build/**", ".local/**", "public/decoders/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", ".open-next/**", ".wrangler/**", "out/**", "build/**", ".local/**", "public/decoders/**", "next-env.d.ts"]),
 ]);

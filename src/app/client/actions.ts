@@ -6,11 +6,11 @@ import { z } from "zod";
 import { done, f, failed, read, type ActionState } from "@/lib/action";
 import { requireClient } from "@/lib/auth";
 import { tellAgency } from "@/lib/notify";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 
 /*
  * Everything a client can change. The project id comes from the browser, so it is never trusted:
- * Row Level Security refuses any project that does not belong to the signed-in client.
+ * the database rules refuse any project that does not belong to the signed-in client.
  */
 
 async function add(table: string, row: Record<string, unknown>, saved: string): Promise<ActionState> {

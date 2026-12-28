@@ -23,17 +23,6 @@ if not exist "node_modules\next" (
 rem Opens the browser as soon as the website answers.
 start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 300;$i++){try{Invoke-WebRequest -UseBasicParsing http://localhost:3000/robots.txt -TimeoutSec 2 | Out-Null; Start-Process http://localhost:3000; break}catch{Start-Sleep 1}}"
 
-findstr /b /c:"NEXT_PUBLIC_SUPABASE_URL=http" .env.local >nul 2>nul
-if not errorlevel 1 (
-  echo Using the Supabase project in .env.local
-  call npm run build
-  if errorlevel 1 (
-    pause
-    exit /b 1
-  )
-  call npm start
-) else (
-  echo No Supabase project in .env.local yet, so this uses a private database on this computer.
-  call npm run local -- --fast
-)
+rem The database and files stay in the .local folder.
+call npm run local -- --fast
 pause

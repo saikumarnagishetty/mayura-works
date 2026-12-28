@@ -8,7 +8,7 @@ import { siteUrl } from "@/lib/env";
 import { sendMail } from "@/lib/mail";
 import { visitorCode, withinLimits } from "@/lib/rate-limit";
 import { getSite } from "@/lib/site";
-import { serviceClient } from "@/lib/supabase/admin";
+import { serviceClient } from "@/lib/db";
 
 /*
  * The visitor's browser talks to Google directly, so sound never passes through this server.
@@ -54,7 +54,7 @@ export async function startCall(): Promise<CallStart> {
     const body = (await res.json().catch(() => null)) as { name?: string; error?: { message?: string } } | null;
     if (!res.ok || !body?.name) throw new Error(`Gemini ${res.status}: ${body?.error?.message?.slice(0, 200) ?? "no token"}`);
 
-    const { data, error } = await serviceClient().from("calls").insert({ status: "new" }).select("id").single();
+    const { data, error } = await (await serviceClient()).from("calls").insert({ status: "new" }).select("id").single();
     if (error) throw error;
     return { ok: true, id: data.id, token: body.name, model: model() };
   } catch (err) {
@@ -71,7 +71,7 @@ const lines = z.array(z.object({ who: z.enum(["caller", "agent"]), text: z.strin
 export async function saveTranscript(id: string, transcript: z.infer<typeof lines>, seconds: number) {
   const v = z.object({ id: z.uuid(), transcript: lines, seconds: z.number().int().min(0).max(900) }).safeParse({ id, transcript, seconds });
   if (!v.success) return;
-  const { error } = await serviceClient().from("calls").update({ transcript: v.data.transcript, seconds: v.data.seconds }).eq("id", v.data.id).gt("started_at", open());
+  const { error } = await (await serviceClient()).from("calls").update({ transcript: v.data.transcript, seconds: v.data.seconds }).eq("id", v.data.id).gt("started_at", open());
   if (error) console.error("[call transcript]", error.message);
 }
 
@@ -89,7 +89,7 @@ export async function saveCaller(id: string, args: Record<string, unknown>): Pro
   if (!d.name) return { ok: false, problem: "Ask for their name." };
   if (d.phone ? !phoneOk : !emailOk) return { ok: false, problem: d.phone ? "The phone number is not complete. Ask for it again." : "Ask for a phone number or an email address." };
   try {
-    const db = serviceClient();
+    const db = await serviceClient();
     const { data: call, error } = await db.from("calls").select("id,lead_id").eq("id", id).gt("started_at", open()).maybeSingle();
     if (error) throw error;
     if (!call) return { ok: false, problem: `This call has expired. Ask them to email ${brand.email}.` };

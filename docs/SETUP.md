@@ -1,36 +1,22 @@
 # Setup
 
-Do these once, in order. All the services have a free plan; check their current limits before launch.
+Do these once, in order. Everything runs on one Cloudflare account: the website, database, logins and files. The free plan is enough to start; check its current limits before launch.
 
-## 1. Supabase (database, logins, files)
-
-1. Create a project at [supabase.com](https://supabase.com). Choose the Mumbai region for visitors in India.
-2. Open **SQL Editor**. Paste and run the whole of each file, in this order:
-   1. `supabase/migrations/20261228000100_schema.sql`
-   2. `supabase/migrations/20261228000200_security.sql`
-   3. `supabase/migrations/20261228000300_calls.sql`
-3. Open the **Authentication** settings and turn off new user sign-ups. Founders and clients are only ever invited.
-4. In the same settings, set the **Site URL** to your website address.
-5. Set the minimum password length to 10.
-
-## 2. Settings file
+## 1. Settings file
 
 Copy `.env.example` to `.env.local` and fill it in.
 
-| Name | Where to find it |
+| Name | What it is |
 | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project settings, API |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | The same page: the publishable (anon) key |
-| `SUPABASE_SERVICE_ROLE_KEY` | The same page: the secret (service role) key |
-| `NEXT_PUBLIC_SITE_URL` | Your website address, such as `https://example.com` |
-| `SMTP_USER`, `SMTP_PASS` | Step 3 |
+| `NEXT_PUBLIC_SITE_URL` | Your online address: `https://mayura-works.YOUR-NAME.workers.dev`, or your own domain |
+| `SMTP_USER`, `SMTP_PASS` | Step 2 |
 | `ENQUIRY_NOTIFY_TO` | Where new enquiries are emailed |
 | `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com). It runs the AI call agent |
 | `RATE_LIMIT_SALT` | Any long random text |
 
-The service role key can read everything. Keep it out of GitHub, chats and screenshots. `.env.local` is already ignored by Git.
+Keep `.env.local` out of GitHub, chats and screenshots. Git already ignores it.
 
-## 3. Enquiry emails
+## 2. Enquiry emails
 
 1. Turn on 2-Step Verification for wemayuraworks@gmail.com.
 2. In the Google Account, search for **App passwords** and create one called "Website".
@@ -40,28 +26,44 @@ If an email ever fails, the enquiry is still saved, and the dashboard shows that
 
 To test without sending anything, set `MAIL_OUTBOX` to a folder. Emails are then saved there as files.
 
-## 4. First founder login
+## 3. Put it online
 
-```powershell
-npm install
-```
+1. Create a free account at [cloudflare.com](https://dash.cloudflare.com/sign-up), then open **Workers & Pages** once so it gives you a `workers.dev` address. Put that address in `NEXT_PUBLIC_SITE_URL`.
+2. Install the packages and sign in from this folder:
+
+   ```powershell
+   npm install
+   ```
+
+   ```powershell
+   npx wrangler login
+   ```
+
+3. Send it online. Run this again after every change:
+
+   ```powershell
+   npm run cloudflare:deploy
+   ```
+
+   The first time, it also makes the database (`mayura-works`) and two stores, and writes their ids into `wrangler.jsonc`. The ids are not secret. Keep them: they connect the website to your data.
+4. For your own domain, open the Worker in Cloudflare, then **Settings > Domains & Routes**. If the address changes, update `NEXT_PUBLIC_SITE_URL` and deploy again.
+
+## 4. First founder login
 
 ```powershell
 npm run founder:create -- "Full Name" name@example.com
 ```
 
-This prints a private link that works once. Open it to choose a password. Then sign in at `/admin` and invite the other founders from **People**.
+This prints a private link that works once, for a day. Open it to choose a password. Then sign in at `/admin` and invite the other founders from **People**.
 
-## 5. Put it online with Vercel
+The online website and the one on this computer have separate databases. Add `--local` to make a login for this computer.
 
-1. Push the project to GitHub.
-2. In [Vercel](https://vercel.com), choose **Add New > Project** and import the repository. The default settings are right.
-3. Add every name from your `.env.local` under **Environment Variables**, with `NEXT_PUBLIC_SITE_URL` set to the real address.
-4. Deploy, then connect your domain under **Domains**.
-5. If the address changes, update `NEXT_PUBLIC_SITE_URL` and the Supabase **Site URL**, then deploy again.
+## 5. Good to know
 
-Vercel's free plan is for personal, non-commercial use, so an agency site needs a paid plan. Any host that runs Next.js with Node.js also works: `npm run build`, then `npm start`.
-
+- **Free plan.** 100,000 requests a day, 10 ms of processing for each one, and 1 GB of files. Public pages are kept ready-made, so they need very little. If signing in, a dashboard page or an invoice PDF shows error 1102, it needed more time than that, and the paid Workers plan removes the limit.
+- **Backups.** Cloudflare can restore the database to an earlier minute (**D1 > mayura-works > Time Travel**). To keep your own copy: `npx wrangler d1 export DB --remote --output backup.sql`. It holds client data, so keep it private.
+- **Trying the Cloudflare version here first.** `npm run cloudflare:try` opens it at `http://localhost:8787` with its own empty database.
+- **Who can see what** is written in `src/lib/db/rules.ts` and proven by `npm test`. `npm run test:d1` proves it again on Cloudflare's own database engine.
 ## 6. Before you share the address
 
 - Send yourself a test enquiry. Check that the email arrives and the lead appears in **Pipeline**.
@@ -93,7 +95,6 @@ Vercel's free plan is for personal, non-commercial use, so an agency site needs 
 
 | Problem | Fix |
 | --- | --- |
-| "The local database is already running" | Close the other window that is running the project |
 | Port 3000 is in use | `$env:PORT=3001; npm run local` |
 | The peacock is a still picture | Turn off reduced motion and battery saver, and check that the browser uses hardware acceleration |
 | The call button is missing | Add `GEMINI_API_KEY` and build again, and check that calls are on in **AI calls** |

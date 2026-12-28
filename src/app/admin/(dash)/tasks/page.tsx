@@ -7,7 +7,7 @@ import { Empty, LoadError, Page, Panel, Status, Table, Tabs } from "@/components
 import { requireStaff } from "@/lib/auth";
 import { day, isLate, shortName } from "@/lib/format";
 import { nameIn, people, projectOptions } from "@/lib/options";
-import { userClient } from "@/lib/supabase/server";
+import { userClient } from "@/lib/db";
 import { label, priorities, taskStatuses, type Task } from "@/lib/types";
 
 export const metadata = { title: "Tasks" };
